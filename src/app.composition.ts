@@ -7,14 +7,18 @@ import { RegisterUserController } from './users/presentation/controllers/registe
 import { createUsersRouter } from './users/presentation/routes/user.routes.ts';
 import { FindUserByEmailController } from './users/presentation/controllers/find-user-by-email.controller.ts';
 import { FindUserByEmailUseCase } from './users/application/use-cases/find-user-by-email.use-case.ts';
+import { CryptoIdGenerator } from './shared/infrastructure/services/crypto.id-generator.ts';
 
 
 export function createApp() {
   //! Repositorios
   const userRepository = new InMemoryUserRepository();
 
+  //! Servicios
+  const idGenerator = new CryptoIdGenerator();
+
   //! Casos de uso
-  const registerUserUseCase = new RegisterUserUseCase(userRepository);
+  const registerUserUseCase = new RegisterUserUseCase(userRepository, idGenerator);
   const findUserByEmailUseCase = new FindUserByEmailUseCase(userRepository);
 
   //! Controladores
