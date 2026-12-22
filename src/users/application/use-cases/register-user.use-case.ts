@@ -2,8 +2,8 @@
 // Hace reutilizable el registro sin conocer HTTP ni el almacenamiento concreto; sin él, esa secuencia se repartiría entre adaptadores.
 
 import type { UserRepository } from '../../domain/repositories/user.repository.ts';
-import { User } from '../../domain/entities/user.entity.js';
-import { ConflictError } from '../../../shared/domain/errors/domain.errors.js';
+import { User } from '../../domain/entities/user.entity.ts';
+import { ConflictError } from '../../../shared/domain/errors/domain.errors.ts';
 
 export class RegisterUserUseCase {
   private readonly repository: UserRepository;
