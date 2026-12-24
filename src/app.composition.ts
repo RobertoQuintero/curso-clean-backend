@@ -27,9 +27,23 @@ import { FindAllProductsController } from './products/presentation/controllers/f
 import { createProductsRouter } from './products/presentation/routes/product.routes.ts';
 
 
+//SQLite
+import { join } from 'node:path';
+import Database from 'better-sqlite3';
+import { SqliteUserRepository } from './users/infrastructure/repositories/sqlite.user-repository.ts';
+
+
 export function createApp() {
+
+  //! Database 
+  // Ruta relativa a este archivo: no depende del directorio desde el que se inicie la app.
+  const databasePath = join(import.meta.dirname, '../data/clean-database.db');
+  const db = new Database(databasePath);
+  db.pragma('journal_mode = WAL'); // Para permitir concurrencia de lectura y escritura
+
   //! Repositorios
-  const userRepository = new InMemoryUserRepository();
+  // const userRepository = new InMemoryUserRepository();
+  const userRepository = new SqliteUserRepository(db);
   const paymentRepository = new InMemoryPaymentRepository();
   const productRepository = new InMemoryProductRepository();
 
