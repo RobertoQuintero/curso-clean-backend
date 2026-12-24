@@ -9,7 +9,6 @@ import { FindUserByEmailController } from './users/presentation/controllers/find
 import { FindUserByEmailUseCase } from './users/application/use-cases/find-user-by-email.use-case.ts';
 import { CryptoIdGenerator } from './shared/infrastructure/services/crypto.id-generator.ts';
 import { SystemClock } from './shared/infrastructure/services/system.clock.ts';
-import { InMemoryPaymentRepository } from './payments/infrastructure/repositories/in-memory.payment-repository.ts';
 import { CreatePaymentUseCase } from './payments/application/use-cases/create-payment.use-case.ts';
 import { FindPaymentByIdUseCase } from './payments/application/use-cases/find-payment-by-id.use-case.ts';
 import { FindAllPaymentsUseCase } from './payments/application/use-cases/find-all-payments.use-case.ts';
@@ -17,7 +16,6 @@ import { CreatePaymentController } from './payments/presentation/controllers/cre
 import { FindPaymentByIdController } from './payments/presentation/controllers/find-payment-by-id.controller.ts';
 import { FindAllPaymentsController } from './payments/presentation/controllers/find-all-payments.controller.ts';
 import { createPaymentsRouter } from './payments/presentation/routes/payment.routes.ts';
-import { InMemoryProductRepository } from './products/infrastructure/repositories/in-memory.product-repository.ts';
 import { CreateProductUseCase } from './products/application/use-cases/create-product.use-case.ts';
 import { FindProductByIdUseCase } from './products/application/use-cases/find-product-by-id.use-case.ts';
 import { FindAllProductsUseCase } from './products/application/use-cases/find-all-products.use-case.ts';
@@ -31,6 +29,8 @@ import { createProductsRouter } from './products/presentation/routes/product.rou
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { SqliteUserRepository } from './users/infrastructure/repositories/sqlite.user-repository.ts';
+import { SqlitePaymentRepository } from './payments/infrastructure/repositories/sqlite.payment-repository.ts';
+import { SqliteProductRepository } from './products/infrastructure/repositories/sqlite.product-repository.ts';
 
 
 export function createApp() {
@@ -44,8 +44,8 @@ export function createApp() {
   //! Repositorios
   // const userRepository = new InMemoryUserRepository();
   const userRepository = new SqliteUserRepository(db);
-  const paymentRepository = new InMemoryPaymentRepository();
-  const productRepository = new InMemoryProductRepository();
+  const paymentRepository = new SqlitePaymentRepository(db);
+  const productRepository = new SqliteProductRepository(db);
 
   //! Servicios
   const idGenerator = new CryptoIdGenerator();

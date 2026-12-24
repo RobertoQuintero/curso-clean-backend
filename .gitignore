@@ -1,1 +1,4 @@
 node_modules/
+
+# Base de datos local (SQLite)
+data/*.db*

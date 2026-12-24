@@ -1,5 +1,5 @@
 # Repositorios (implementaciones)
 
-Implementaciones del contrato PaymentRepository, de momento una en memoria.
+Implementaciones del contrato PaymentRepository, una en memoria y otra con SQLite.
 
-Permiten ejecutar la aplicación y los tests sin base de datos y cambiar de tecnología sin tocar los casos de uso.
+La de SQLite conserva los pagos entre reinicios; la de memoria permite ejecutar los tests sin base de datos. Tener ambas permite cambiar de tecnología sin tocar los casos de uso.
