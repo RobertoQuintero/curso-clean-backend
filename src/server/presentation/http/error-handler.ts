@@ -1,3 +1,6 @@
+// Middleware de errores: traduce los errores de la aplicación a respuestas HTTP.
+// Sin él, cada ruta tendría que elegir los códigos de estado o el dominio tendría que conocer HTTP.
+
 import type { ErrorRequestHandler } from 'express';
 import {
   ConflictError,
@@ -5,7 +8,6 @@ import {
   ValidationError,
 } from '../../../shared/domain/errors/domain.errors.ts';
 
-// Traduce los errores de la aplicación a respuestas HTTP.
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
   _request,

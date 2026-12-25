@@ -1,3 +1,6 @@
+// Rutas HTTP de /users: conectan los verbos y middlewares de Express con los controladores de usuarios.
+// Sin ellas, el módulo de usuarios no sería accesible por HTTP.
+
 import { json, Router } from 'express';
 import type { RegisterUserController } from '../controllers/register-user.controller.ts';
 import { requireJson } from '../../../server/presentation/http/require-json.ts';
@@ -9,7 +12,6 @@ export function createUsersRouter(
   registerUserController: RegisterUserController,
   findUserByEmailController: FindUserByEmailController
 ) {
-//   //todo: controlador
   const router = Router();
 
   router.post(

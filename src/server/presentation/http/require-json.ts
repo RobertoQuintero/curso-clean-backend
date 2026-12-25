@@ -1,6 +1,8 @@
+// Middleware que comprueba el Content-Type antes de que Express lea el cuerpo.
+// Sin él, un cuerpo en otro formato no se leería y el cliente recibiría un error de validación confuso en lugar de un 415.
+
 import type { RequestHandler } from 'express';
 
-// Comprueba el formato antes de que Express lea el cuerpo.
 export const requireJson: RequestHandler = (request, response, next) => {
   const contentType = request.headers['content-type']
     ?.split(';')[0]

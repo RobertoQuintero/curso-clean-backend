@@ -1,3 +1,6 @@
+// Implementación en memoria del repositorio de usuarios (Map por email).
+// Permite ejecutar los tests sin base de datos; sin ella, los casos de uso necesitarían SQLite o un doble propio para probarse.
+
 import { ConflictError } from '../../../shared/domain/errors/domain.errors.ts';
 import { User } from '../../domain/entities/user.entity.ts';
 import type { UserRepository } from './../../domain/repositories/user.repository.ts';

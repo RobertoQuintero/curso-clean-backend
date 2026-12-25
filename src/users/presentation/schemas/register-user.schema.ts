@@ -1,3 +1,6 @@
+// Esquema zod del cuerpo de POST /users: valida la forma del JSON antes de llegar al controlador.
+// Sin él, el caso de uso recibiría datos sin tipar desde HTTP.
+
 import z from 'zod';
 
 export const registerUserSchema = z.object(

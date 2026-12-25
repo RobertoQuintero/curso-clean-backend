@@ -8,7 +8,7 @@ import { Router } from 'express';
 import { createPaymentsModule } from './payments/payments.composition.ts';
 import { createProductsModule } from './products/products.composition.ts';
 import { createExpressApp } from './server/presentation/config/express.config.ts';
-import { createPublicRouter } from './server/presentation/routes/public.roues.ts';
+import { createPublicRouter } from './server/presentation/routes/public.routes.ts';
 import { CryptoIdGenerator } from './shared/infrastructure/services/crypto.id-generator.ts';
 import { SystemClock } from './shared/infrastructure/services/system.clock.ts';
 import { createUsersModule } from './users/users.composition.ts';

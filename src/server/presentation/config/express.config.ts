@@ -1,3 +1,6 @@
+// Configuración de Express: monta el router recibido, la respuesta 404 y el manejador de errores.
+// Sin ella, la composición raíz tendría que conocer los detalles y el orden de los middlewares de Express.
+
 import express from 'express';
 import type { Router } from 'express';
 import { errorHandler } from '../http/error-handler.ts';

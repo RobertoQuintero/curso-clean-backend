@@ -11,7 +11,7 @@ Backend en **TypeScript + Node ≥ 24** construido con **Arquitectura Limpia**. 
 ```bash
 npm test              # vitest run
 npm run test:watch    # vitest en modo watch
-npx tsc               # chequeo de tipos (noEmit); el script "typecheck" aún es un placeholder
+npm run typecheck     # chequeo de tipos (tsc con noEmit); equivale a npx tsc
 ```
 
 Después de cada cambio: `npx tsc` y `npm test` deben pasar.

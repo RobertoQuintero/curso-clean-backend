@@ -1,3 +1,6 @@
+// Caso de uso de aplicación: busca un usuario por su email y falla con NotFoundError si no existe.
+// Sin él, cada adaptador tendría que normalizar el email y decidir qué hacer cuando el usuario no aparece.
+
 import { User } from './../../domain/entities/user.entity.ts';
 import type { UserRepository } from '../../domain/repositories/user.repository.ts';
 import { NotFoundError } from '../../../shared/domain/errors/domain.errors.ts';
