@@ -443,6 +443,48 @@ router.use(
 );
 ```
 
+### Composición por módulo
+
+Si el proyecto la usa, esas líneas van en el archivo del módulo y la raíz solo lo monta:
+
+```ts
+router.use('/products', createProductsModule(idGenerator, clock));
+```
+
+#### `src/products/products.composition.ts`
+
+```ts
+// Composición del módulo de productos: conecta repositorio, casos de uso, controladores y rutas.
+// Sin ella, la raíz de la app tendría que conocer todas las piezas internas del módulo.
+
+import type { Clock } from '../shared/domain/services/clock.service.ts';
+import type { IdGenerator } from '../shared/domain/services/id-generator.service.ts';
+import { CreateProductUseCase } from './application/use-cases/create-product.use-case.ts';
+import { FindAllProductsUseCase } from './application/use-cases/find-all-products.use-case.ts';
+import { FindProductByIdUseCase } from './application/use-cases/find-product-by-id.use-case.ts';
+import { InMemoryProductRepository } from './infrastructure/repositories/in-memory.product-repository.ts';
+import { CreateProductController } from './presentation/controllers/create-product.controller.ts';
+import { FindAllProductsController } from './presentation/controllers/find-all-products.controller.ts';
+import { FindProductByIdController } from './presentation/controllers/find-product-by-id.controller.ts';
+import { createProductsRouter } from './presentation/routes/product.routes.ts';
+
+export function createProductsModule(idGenerator: IdGenerator, clock: Clock) {
+  const productRepository = new InMemoryProductRepository();
+
+  const createProductUseCase = new CreateProductUseCase(productRepository, idGenerator, clock);
+  const findProductByIdUseCase = new FindProductByIdUseCase(productRepository);
+  const findAllProductsUseCase = new FindAllProductsUseCase(productRepository);
+
+  return createProductsRouter(
+    new CreateProductController(createProductUseCase),
+    new FindProductByIdController(findProductByIdUseCase),
+    new FindAllProductsController(findAllProductsUseCase)
+  );
+}
+```
+
+Si el repositorio necesita una conexión, la abre la raíz y el módulo la recibe como primer parámetro. Con `better-sqlite3`: `createProductsModule(database: Database.Database, idGenerator: IdGenerator, clock: Clock)`, y dentro `new SqliteProductRepository(database)`. Pasa solo los servicios que el módulo use.
+
 ## READMEs
 
 Título `# Nombre` y de 1 a 3 párrafos: qué contiene y **por qué existe**.
@@ -892,6 +934,62 @@ describe('InMemoryProductRepository', () => {
     await first.save(buildProduct(firstId, 'TEC-001'));
 
     await expect(second.findById(firstId)).resolves.toBeUndefined();
+  });
+});
+```
+
+#### `tests/products/products.composition.test.ts`
+
+Solo si el proyecto usa composición por módulo. Comprueba que las piezas están bien conectadas; las reglas ya las cubren los demás tests. Si el módulo recibe una conexión, usa una en memoria (`new Database(':memory:')`) y ciérrala también al terminar.
+
+```ts
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Router } from 'express';
+import { describe, expect, onTestFinished, test } from 'vitest';
+import { createProductsModule } from '../../src/products/products.composition.ts';
+import { createExpressApp } from '../../src/server/presentation/config/express.config.ts';
+
+const id = '3f1c2a9e-8b4d-4c6e-9a7b-1d2e3f4a5b6c';
+const now = new Date('2026-01-15T10:00:00.000Z');
+
+// Levanta el módulo en un puerto libre; se cierra al terminar el test.
+async function startModule(): Promise<string> {
+  const router = Router();
+  router.use('/products', createProductsModule({ generate: () => id }, { now: () => now }));
+
+  const server = await new Promise<Server>((resolve, reject) => {
+    const listening = createExpressApp(router).listen(0, '127.0.0.1', () => resolve(listening));
+    listening.on('error', reject);
+  });
+
+  onTestFinished(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/products`;
+}
+
+describe('createProductsModule', () => {
+  test('crea un producto, lo encuentra por id y lo incluye en el listado', async () => {
+    const url = await startModule();
+
+    const created = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Teclado', sku: 'TEC-001', price: 49.9 }),
+    });
+    expect(created.status).toBe(201);
+    const product = await created.json();
+    expect(product).toMatchObject({ id, name: 'Teclado' });
+
+    const found = await fetch(`${url}/${id}`);
+    expect(found.status).toBe(200);
+    await expect(found.json()).resolves.toEqual(product);
+
+    const all = await fetch(url);
+    expect(all.status).toBe(200);
+    await expect(all.json()).resolves.toEqual([product]);
   });
 });
 ```

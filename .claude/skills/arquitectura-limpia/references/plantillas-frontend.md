@@ -385,6 +385,23 @@ const router = createBrowserRouter([
 
 `apiUrl` sale de la configuración del proyecto (por ejemplo, `import.meta.env.VITE_API_URL` en Vite). Las variables públicas del frontend las puede leer cualquiera: no pongas secretos en ellas.
 
+Si el proyecto usa composición por módulo, cada módulo conecta sus piezas en `src/products/products.composition.ts` y devuelve sus rutas; la raíz crea el cliente HTTP y las reúne:
+
+```ts
+export function createProductsModule(httpClient: FetchHttpClient) {
+  const productRepository = new HttpProductRepository(httpClient);
+
+  return createProductsRoutes(
+    new CreateProductController(new CreateProductUseCase(productRepository)),
+    new FindAllProductsController(new FindAllProductsUseCase(productRepository))
+  );
+}
+```
+
+```ts
+const router = createBrowserRouter([...createProductsModule(httpClient)]);
+```
+
 ## Tests
 
 La entidad se prueba igual que en backend. Los casos de uso se prueban con un doble del contrato; los repositorios HTTP, con un `fetch` falso, nunca contra la API real. Prueba los componentes si el proyecto ya tiene herramientas para ello, pasándoles controladores construidos con dobles.

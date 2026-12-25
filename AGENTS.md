@@ -22,10 +22,12 @@ Organización **por módulo (feature) y luego por capa**:
 
 ```
 src/
+  app.composition.ts                 # raíz: crea lo compartido y monta el router de cada módulo
   shared/
     domain/
       errors/domain.errors.ts          # ValidationError, ConflictError
   <modulo>/                            # p. ej. users
+    <modulo>.composition.ts            # conecta las piezas del módulo y devuelve su router
     domain/
       entities/<entidad>.entity.ts
       repositories/<entidad>.repository.ts          # SOLO interfaces (contratos)
@@ -56,6 +58,9 @@ presentation ──► application ──► domain ◄── infrastructure
 | `infrastructure` | `domain`, `shared/domain` | application, presentation |
 | `presentation` | `application`, `domain`, `shared` | (la infraestructura solo se conecta en la composición/raíz) |
 
+Los archivos `*.composition.ts` están fuera de las capas: son los únicos que pueden importar de todas ellas, y **ninguna capa los importa**.
+Las piezas nuevas de un módulo se conectan en su `<modulo>.composition.ts`; `app.composition.ts` solo cambia al añadir un módulo o un servicio compartido.
+
 ## Inversión de dependencias (SIEMPRE en casos de uso y repositorios)
 
 Esta regla no es opcional. Cada vez que se cree o modifique un caso de uso o un repositorio:
@@ -69,7 +74,7 @@ Esta regla no es opcional. Cada vez que se cree o modifique un caso de uso o un 
    - Importa el contrato con `import type { UserRepository } ...`.
    - Lo recibe por **constructor** (inyección de dependencias).
    - **Nunca** hace `new InMemoryUserRepository()` ni importa nada de `infrastructure/`.
-4. **La conexión concreta (composición)** se hace fuera de dominio y aplicación: en presentación/raíz de la app o en los tests.
+4. **La conexión concreta (composición)** se hace fuera de las capas: en `<modulo>.composition.ts`, en `app.composition.ts` o en los tests.
 5. Cualquier otro servicio externo que necesite un caso de uso (hash de contraseñas, envío de emails, reloj, generador de IDs…)
    sigue el mismo patrón: interfaz en `domain`, implementación en `infrastructure`, inyección por constructor.
 
@@ -106,6 +111,7 @@ export class RegisterUserUseCase {
 | Contrato de repositorio | `user.repository.ts` | `interface UserRepository` |
 | Implementación de repositorio | `in-memory.user-repository.ts` | `InMemoryUserRepository` |
 | Caso de uso | `register-user.use-case.ts` | `RegisterUserUseCase` (método público único `execute`) |
+| Composición de módulo | `users.composition.ts` | `createUsersModule` (función) |
 | Errores de dominio | `domain.errors.ts` | `ValidationError`, `ConflictError` |
 | Test | `<mismo-nombre>.test.ts` | — |
 

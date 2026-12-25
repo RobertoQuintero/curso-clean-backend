@@ -4,7 +4,7 @@ Solo lectura. Las búsquedas señalan **candidatos**: abre cada archivo y confir
 
 Los comandos son para Bash y valen para backend y frontend. Ejecútalos desde la raíz de **cada aplicación**, donde está su `src/`. Si una carpeta no existe, el error de `grep` se puede ignorar. Con otro lenguaje, o con componentes `.vue` o `.svelte`, adapta patrones y extensiones. Los imports con alias (`@/...`) pueden aparecer como librerías: comprueba a qué capa apuntan.
 
-Localiza primero el punto de composición (ver `estructura.md`). Que no exista `app.composition.ts` **no es un hallazgo**; sí lo es que una capa interna elija sus implementaciones.
+Localiza primero el punto de composición (ver `estructura.md`). Que no exista `app.composition.ts` **no es un hallazgo**; sí lo es que una capa interna elija sus implementaciones. Que no haya `<modulo>.composition.ts` tampoco lo es, salvo que el proyecto lo exija.
 
 ## 1. Dependencias entre capas (crítica)
 
@@ -21,6 +21,9 @@ grep -rnE "from ['\"][^'\"]*/(application|presentation)/" src/*/infrastructure -
 # Presentación: infraestructura
 grep -rnE "from ['\"][^'\"]*/infrastructure/" src/*/presentation --include=*.ts --include=*.tsx
 
+# Capas que importan un archivo de composición
+grep -rnE "from ['\"][^'\"]*\.composition(\.ts)?['\"]" src/*/domain src/*/application src/*/infrastructure src/*/presentation --include=*.ts --include=*.tsx
+
 # Tecnología usada sin import, o implementaciones creadas dentro de un caso de uso o entidad
 grep -rnE "new Date\(\)|Date\.now\(\)|randomUUID|Math\.random|process\.env|import\.meta\.env|new [A-Za-z]*(Repository|Generator|Clock|Service|Client)\(" src/*/domain src/*/application --include=*.ts --include=*.tsx
 
@@ -30,7 +33,7 @@ grep -rnE "\bfetch\(|\baxios\b|XMLHttpRequest|localStorage|sessionStorage|indexe
 
 Comprueba también que todo repositorio o servicio de infraestructura use `implements` con un contrato del dominio, que ningún módulo importe infraestructura o presentación de otro, y que frontend y backend no compartan imports.
 
-No son violaciones: `routes/` importando de `server/presentation/http`, el punto de composición importando de todas las capas, ni el cliente HTTP interno de infraestructura sin contrato.
+No son violaciones: `routes/` importando de `server/presentation/http`, el punto de composición (raíz o `<modulo>.composition.ts`) importando de todas las capas, ni el cliente HTTP interno de infraestructura sin contrato.
 
 ## 2. Responsabilidad de cada archivo (media)
 
@@ -59,11 +62,26 @@ done
 
 Revisa leyendo: reglas de negocio en esquemas, controladores, componentes o rutas; casos de uso con más de un método público; reglas de la entidad repetidas fuera de ella; clases de `domain.errors.ts` sin traducir en presentación.
 
+Si el proyecto usa composición por módulo:
+
+```bash
+# La raíz conecta piezas internas de un módulo
+grep -nE "from ['\"]\./[^'\"]*/(use-cases|controllers|repositories)/" src/app.composition.ts
+
+# Módulos sin archivo de composición, o con él pero sin test
+for d in src/*/; do m=$(basename "$d"); case "$m" in shared|server) continue;; esac
+  [ -f "$d$m.composition.ts" ] || { echo "Sin composición: $m"; continue; }
+  [ -f "tests/$m/$m.composition.test.ts" ] || echo "Sin test: $d$m.composition.ts"
+done
+```
+
+Comprueba también que la composición de un módulo no importe piezas internas de otro, no abra conexiones y no contenga reglas de negocio ni endpoints.
+
 ## 3. Nombres, sintaxis y documentación (baja)
 
 ```bash
 # Archivos cuyo nombre no sigue el patrón de su carpeta (no revisa los de la raíz de src)
-find src -mindepth 2 \( -name '*.ts' -o -name '*.tsx' \) | grep -vE '/entities/[a-z0-9-]+\.entity\.ts$|/domain/repositories/[a-z0-9-]+\.repository\.ts$|/use-cases/[a-z0-9-]+\.use-case\.ts$|/infrastructure/repositories/[a-z0-9-]+\.[a-z0-9-]+-repository\.ts$|/domain/services/[a-z0-9-]+\.service\.ts$|/infrastructure/services/[a-z0-9-]+\.[a-z0-9-]+\.ts$|/controllers/[a-z0-9-]+\.controller\.ts$|/components/[a-z0-9-]+\.component\.tsx$|/routes/[a-z0-9-]+\.routes\.tsx?$|/schemas/[a-z0-9-]+\.schema\.ts$|/domain/errors/domain\.errors\.ts$|/config/[a-z0-9-]+\.config\.ts$|/http/[a-z0-9-]+\.ts$'
+find src -mindepth 2 \( -name '*.ts' -o -name '*.tsx' \) | grep -vE '/entities/[a-z0-9-]+\.entity\.ts$|/domain/repositories/[a-z0-9-]+\.repository\.ts$|/use-cases/[a-z0-9-]+\.use-case\.ts$|/infrastructure/repositories/[a-z0-9-]+\.[a-z0-9-]+-repository\.ts$|/domain/services/[a-z0-9-]+\.service\.ts$|/infrastructure/services/[a-z0-9-]+\.[a-z0-9-]+\.ts$|/controllers/[a-z0-9-]+\.controller\.ts$|/components/[a-z0-9-]+\.component\.tsx$|/routes/[a-z0-9-]+\.routes\.tsx?$|/schemas/[a-z0-9-]+\.schema\.ts$|/domain/errors/domain\.errors\.ts$|/config/[a-z0-9-]+\.config\.ts$|/http/[a-z0-9-]+\.ts$|^src/[a-z0-9-]+/[a-z0-9-]+\.composition\.ts$'
 
 # Imports relativos sin extensión (solo si el proyecto la exige)
 grep -rnE "from ['\"]\.[^'\"]*['\"]" src tests --include=*.ts --include=*.tsx | grep -vE "\.(tsx?|css|json|svg|png)['\"]"

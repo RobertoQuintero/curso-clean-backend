@@ -23,7 +23,7 @@ Las mismas capas y carpetas sirven para backend y frontend. Cada archivo tiene u
 2. Lee al menos un archivo existente de cada capa que vayas a tocar y replica su estilo. Si rompe una regla de esta skill o del proyecto, no lo copies: avisa.
 3. Identifica si trabajas en backend, frontend o ambos, y su stack. En un repositorio con los dos, cada aplicación tiene su propio `src/` y no importa código de la otra. Si la petición no deja claro en cuál trabajar, pregunta.
 4. Usa el stack del proyecto. Las plantillas usan TypeScript, Zod y Vitest, con Express 5 en backend y React en frontend. Con otro stack, conserva las capas, el objetivo de cada pieza y la inversión de dependencias; adapta la sintaxis, las extensiones y las herramientas al lenguaje.
-5. **Localiza dónde conecta el proyecto sus dependencias** (ver «Punto de composición» en `estructura.md`). Puede ser `app.composition.ts` u otro lugar: no des por hecho que ese archivo existe ni lo crees sin que lo pidan.
+5. **Localiza dónde conecta el proyecto sus dependencias** (ver «Punto de composición» en `estructura.md`). Puede ser `app.composition.ts`, un `<modulo>.composition.ts` por módulo u otro lugar: no des por hecho que esos archivos existen ni cambies de un estilo a otro sin que lo pidan.
 6. Escribe comentarios, mensajes de error, READMEs y títulos de tests en el idioma del proyecto (español por defecto).
 
 Esta skill no inicia proyectos desde cero. Si al proyecto le falta una pieza común que necesitas (por ejemplo `domain.errors.ts`, `Clock` o `validate-body.ts`), crea solo esa pieza a partir de las plantillas y avisa. Si no hay ninguna base sobre la que trabajar, dilo y pregunta cómo proceder.
@@ -50,9 +50,9 @@ presentation ──► application ──► domain ◄── infrastructure
    2. Aplicación: un archivo por acción. Solo las acciones pedidas.
    3. Infraestructura: implementación del contrato (por defecto, en memoria en backend y HTTP en frontend).
    4. Presentación: esquemas, controladores y rutas; en frontend, también componentes.
-   5. Conexión en el punto de composición que ya exista: repositorio → servicios → casos de uso → controladores → rutas. Si no hay ninguno, entrega el módulo sin conectar, muestra el código de conexión y pregunta dónde ponerlo.
+   5. Conexión en el punto de composición que ya exista: repositorio → servicios → casos de uso → controladores → rutas. Si el proyecto usa composición por módulo, crea `<modulo>/<modulo>.composition.ts` y en la raíz solo monta su router. Si no hay ningún punto de composición, entrega el módulo sin conectar, muestra el código de conexión y pregunta dónde ponerlo.
 3. Añade un `README.md` a cada carpeta nueva de `src/`.
-4. Crea los tests en espejo: entidad, casos de uso y repositorio.
+4. Crea los tests en espejo: entidad, casos de uso, repositorio y, si existe, composición del módulo.
 5. Termina con la [verificación](#verificación).
 
 No dejes en el contrato métodos que ningún caso de uso ni regla de unicidad utilice.
@@ -63,12 +63,15 @@ No dejes en el contrato métodos que ningún caso de uso ni regla de unicidad ut
 |---------|---------------------------------|
 | Caso de uso | `<accion>-<entidad>.use-case.ts` y su test. Si necesita datos nuevos, antes amplía el contrato |
 | Método de repositorio | Contrato en `domain` → **todas** las implementaciones → sus tests → los dobles de test que implementan el contrato |
-| Otra implementación de repositorio | `<tecnologia>.<entidad>-repository.ts` y su test; cambia solo el punto de composición. Dominio y aplicación no se tocan |
+| Otra implementación de repositorio | `<tecnologia>.<entidad>-repository.ts` y su test; cambia solo el punto de composición (el del módulo, si lo tiene). Dominio y aplicación no se tocan |
 | Servicio externo | Contrato `<servicio>.service.ts` en `domain/services`, implementación en `infrastructure/services`, inyección, conexión y test. En `shared` si lo usan varios módulos |
 | Endpoint (backend) | Caso de uso si no existe → esquema si hay cuerpo → controlador → ruta (y cabecera `Allow`) → conexión |
 | Pantalla o formulario (frontend) | Caso de uso si no existe → esquema si hay formulario → controlador → componente → ruta → conexión |
 | Campo o regla de entidad | Entidad y test → tipos de entrada del caso de uso → esquema y controlador si llega de fuera → componente si se muestra |
 | Error de negocio | Clase en `domain.errors.ts` y su traducción: `error-handler.ts` en backend; `fetch.http-client.ts` y `error-message.ts` en frontend |
+| Composición por módulo | Un `<modulo>.composition.ts` y su test por módulo; la raíz se queda con lo compartido y el montaje de routers. El comportamiento no cambia. Ver «Punto de composición» en `estructura.md` |
+
+«Conexión» es el archivo de composición del módulo, si lo tiene; si no, el punto de composición del proyecto.
 
 Cambia solo lo necesario para la pieza pedida.
 
@@ -85,6 +88,7 @@ Ejecuta el chequeo de tipos y los tests del proyecto (`npx tsc` y `npm test` en 
 - [ ] Ninguna capa interna importa de una externa.
 - [ ] Contrato en dominio, implementación en infraestructura, inyección por constructor.
 - [ ] El módulo está conectado donde el proyecto conecta sus dependencias, o se ha avisado de que falta conectarlo.
+- [ ] Si hay composición por módulo, la raíz no importa casos de uso, controladores ni repositorios, y ninguna capa importa un `*.composition.ts`.
 - [ ] Cada carpeta nueva de `src/` tiene su `README.md`.
 - [ ] Cada archivo de `src/` empieza con un comentario: qué es y qué pasaría sin él.
 - [ ] Imports con extensión `.ts` e `import type` donde corresponde.

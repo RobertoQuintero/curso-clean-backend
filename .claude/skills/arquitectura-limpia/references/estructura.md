@@ -26,6 +26,7 @@ src/
       http/validate-body.ts
       routes/public.routes.ts
   <modulo>/
+    <modulo>.composition.ts                 # opcional: ver «Punto de composición»
     domain/
       entities/<entidad>.entity.ts
       repositories/<entidad>.repository.ts
@@ -64,6 +65,7 @@ Archivos en `kebab-case` con sufijo de tipo separado por punto. Clases e interfa
 | Componente [F] | `product-list.component.tsx` | `ProductList` |
 | Rutas [B] | `product.routes.ts` | `createProductsRouter` |
 | Rutas [F] | `product.routes.tsx` | `createProductsRoutes` |
+| Composición de módulo | `products.composition.ts` | `createProductsModule` (función) |
 | Errores | `domain.errors.ts` | `ValidationError`, `ConflictError`, `NotFoundError` |
 | Test | `<mismo-nombre>.test.ts` | — |
 
@@ -76,18 +78,27 @@ Acciones habituales: `create-product`, `find-product-by-id` (falla si no existe)
 | Ruta | Objetivo | Sin él | No debe contener |
 |------|----------|--------|------------------|
 | `main.ts` | Arrancar. [B] Leer el puerto, escuchar y gestionar el fallo de arranque. [F] Montar la aplicación en la página | No habría punto de entrada | Rutas, reglas; tampoco construcción de dependencias si existe otro punto de composición |
-| `app.composition.ts` (opcional) | Punto de composición: único lugar que elige implementaciones y conecta repositorios, servicios, casos de uso, controladores y routers | Cada capa crearía sus dependencias y se acoplaría a ellas | Reglas de negocio, lógica HTTP |
+| `app.composition.ts` (opcional) | Punto de composición: elige implementaciones y conecta repositorios, servicios, casos de uso, controladores y routers. Si hay composición por módulo, solo crea lo compartido y monta los routers | Cada capa crearía sus dependencias y se acoplaría a ellas | Reglas de negocio, lógica HTTP |
+| `<modulo>/<modulo>.composition.ts` (opcional) | Conectar las piezas de un módulo y devolver su router ([F], sus rutas) | `app.composition.ts` crecería con cada caso de uso | Reglas de negocio, lógica HTTP, creación de lo compartido |
 
 #### Punto de composición
 
 Es el lugar donde se eligen las implementaciones y se inyectan. **Su objetivo es obligatorio; el archivo `app.composition.ts`, no.** Búscalo en este orden y usa el primero que exista:
 
-1. `app.composition.ts` u otro archivo de composición.
+1. `app.composition.ts`, con o sin `<modulo>.composition.ts`, u otro archivo de composición.
 2. Un contenedor o módulo de inyección de dependencias (NestJS, Angular, awilix, tsyringe…).
 3. [F] Un proveedor o contexto que ya reparta dependencias.
 4. El archivo de entrada (`main.ts`, `index.ts`, `server.ts`, `main.tsx`…), si ya crea instancias.
 
 Para localizarlo, busca dónde se hace `new` de los repositorios o dónde se registran. Si no hay ninguno, no lo inventes: muestra el código de conexión y pregunta dónde ponerlo. Si el usuario no tiene preferencia, propón `app.composition.ts`.
+
+##### Composición por módulo
+
+Reparte la conexión cuando un único archivo se vuelve difícil de leer. Si el proyecto ya la usa, síguela también en los módulos nuevos; si no, puedes proponerla, pero no la apliques sin que lo pidan.
+
+- **La raíz** crea lo compartido (conexión a la base de datos, cliente HTTP, reloj, generador de IDs) y monta lo que devuelve cada módulo. No importa casos de uso, controladores ni repositorios.
+- **`<modulo>.composition.ts`** exporta una función `create<Modulo>Module` que recibe lo compartido por parámetro, elige el repositorio y conecta el resto. Los servicios se reciben con el tipo de su contrato. No abre conexiones ni crea lo compartido.
+- Está en la raíz del módulo, **fuera de las capas**: puede importar de todas las de su módulo, y ninguna capa lo importa. No importa las piezas internas de otro módulo; si necesita algo de él, lo recibe por parámetro.
 
 ### `shared/`: lo común a varios módulos
 
@@ -143,7 +154,7 @@ Un servicio que usa un solo módulo va en `<modulo>/domain/services` y `<modulo>
 
 ### `tests/`
 
-Refleja la ruta de `src/` para localizar el test de cualquier archivo. Las entidades se prueban directamente; los casos de uso, con un repositorio en memoria o dobles que implementen los contratos, nunca con una base de datos real.
+Refleja la ruta de `src/` para localizar el test de cualquier archivo. Las entidades se prueban directamente; los casos de uso, con un repositorio en memoria o dobles que implementen los contratos, nunca con una base de datos real. La composición de un módulo se prueba en `tests/<modulo>/<modulo>.composition.test.ts` a través de su router, con almacenamiento en memoria.
 
 ## Imports permitidos
 
@@ -153,7 +164,7 @@ Refleja la ruta de `src/` para localizar el test de cualquier archivo. Las entid
 | `application` | `domain`, `shared/domain` | `infrastructure`, `presentation`, frameworks |
 | `infrastructure` | `domain`, `shared/domain`, su tecnología | `application`, `presentation` |
 | `presentation` | `application`, `domain`, `shared/domain`, `shared/presentation`, `server/presentation/http`, Zod y su framework (Express, React…) | `infrastructure` |
-| Punto de composición | Todas | — |
+| Punto de composición | Todas (el de un módulo, solo las del suyo y `shared`) | Con composición por módulo, la raíz no importa sus piezas internas |
 
 - [B] `routes/` importa los middlewares comunes de `server/presentation/http`: es presentación usando presentación. `server` no importa de los módulos.
 - El frontend no importa código del backend ni al revés: se comunican por HTTP.
