@@ -1,4 +1,5 @@
-# Use Cases:
+# Casos de uso
 
-Cada archivo representa una accion concreta de la aplicacion, es decir, como registrar un usuario, como realizar un login,
-como realizar un signout. Aqui existe unicamente para reunir ls pasos para realizar esa accion.
+Cada archivo es una acción del módulo de usuarios (registrar un usuario, buscarlo por email) con un único método execute.
+
+Existen para que la secuencia de cada acción sea reutilizable desde cualquier adaptador (HTTP, tests, CLI).

@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Guía para cualquier agente de IA (y persona) que trabaje en este repositorio.
-Backend en **TypeScript + Node ≥ 24** construido con **Arquitectura Limpia**. Tests con **Vitest**.
+Backend en **TypeScript + Node ≥ 24** construido con **Arquitectura Limpia**.
+HTTP con **Express 5**, validación de entrada con **zod**, persistencia con **SQLite** (`better-sqlite3`) y tests con **Vitest**.
 
 > Antes de crear cualquier archivo, revisa los archivos existentes de la misma capa y replica su convención
 > (nombre, ubicación, imports, comentarios, estilo). Si algo nuevo no encaja en la convención, pregunta antes de inventar una.
@@ -9,6 +10,8 @@ Backend en **TypeScript + Node ≥ 24** construido con **Arquitectura Limpia**. 
 ## Comandos
 
 ```bash
+npm start             # arranca el API (puerto PORT, 3000 por defecto)
+npm run dev           # arranca el API y lo reinicia al guardar cambios
 npm test              # vitest run
 npm run test:watch    # vitest en modo watch
 npm run typecheck     # chequeo de tipos (tsc con noEmit); equivale a npx tsc
@@ -21,12 +24,22 @@ Después de cada cambio: `npx tsc` y `npm test` deben pasar.
 Organización **por módulo (feature) y luego por capa**:
 
 ```
+data/                                # base de datos SQLite local (los .db no se versionan)
 src/
+  main.ts                            # punto de entrada: crea la app y escucha en el puerto
   app.composition.ts                 # raíz: crea lo compartido y monta el router de cada módulo
+  server/
+    presentation/
+      config/express.config.ts         # createExpressApp: router, 404 y manejador de errores
+      http/                            # middlewares comunes: requireJson, validateBody, errorHandler
+      routes/public.routes.ts          # rutas que no pertenecen a ningún módulo
   shared/
     domain/
-      errors/domain.errors.ts          # ValidationError, ConflictError
-  <modulo>/                            # p. ej. users
+      errors/domain.errors.ts          # ValidationError, ConflictError, NotFoundError
+      services/<servicio>.service.ts   # contratos compartidos: Clock, IdGenerator
+    infrastructure/
+      services/<tecnologia>.<servicio>.ts   # implementaciones: SystemClock, CryptoIdGenerator
+  <modulo>/                            # users, products, payments
     <modulo>.composition.ts            # conecta las piezas del módulo y devuelve su router
     domain/
       entities/<entidad>.entity.ts
@@ -35,7 +48,10 @@ src/
       use-cases/<accion>-<entidad>.use-case.ts
     infrastructure/
       repositories/<tecnologia>.<entidad>-repository.ts   # implementaciones concretas
-    presentation/                      # controladores / rutas (HTTP, etc.)
+    presentation/
+      controllers/<accion>-<entidad>.controller.ts
+      routes/<entidad>.routes.ts
+      schemas/<accion>-<entidad>.schema.ts          # esquemas zod del cuerpo
 tests/
   <modulo>/<capa>/<subcarpeta>/<archivo>.test.ts    # espejo exacto de src/
 ```
@@ -55,10 +71,11 @@ presentation ──► application ──► domain ◄── infrastructure
 |------|-------------------|------------------|
 | `domain` | `shared/domain` | application, infrastructure, presentation, librerías externas (Express, ORM, etc.) |
 | `application` | `domain`, `shared/domain` | infrastructure, presentation |
-| `infrastructure` | `domain`, `shared/domain` | application, presentation |
-| `presentation` | `application`, `domain`, `shared` | (la infraestructura solo se conecta en la composición/raíz) |
+| `infrastructure` | `domain`, `shared/domain`, librerías externas (`better-sqlite3`, `node:crypto`…) | application, presentation |
+| `presentation` | `application`, `domain`, `shared/domain`, `server/presentation/http`, Express, zod | infrastructure (solo se conecta en la composición) |
 
-Los archivos `*.composition.ts` están fuera de las capas: son los únicos que pueden importar de todas ellas, y **ninguna capa los importa**.
+Los archivos `*.composition.ts` están fuera de las capas: son los únicos que pueden importar de todas ellas, y **ninguna capa los importa**
+(solo `main.ts` importa `app.composition.ts`).
 Las piezas nuevas de un módulo se conectan en su `<modulo>.composition.ts`; `app.composition.ts` solo cambia al añadir un módulo o un servicio compartido.
 
 ## Inversión de dependencias (SIEMPRE en casos de uso y repositorios)
@@ -77,6 +94,7 @@ Esta regla no es opcional. Cada vez que se cree o modifique un caso de uso o un 
 4. **La conexión concreta (composición)** se hace fuera de las capas: en `<modulo>.composition.ts`, en `app.composition.ts` o en los tests.
 5. Cualquier otro servicio externo que necesite un caso de uso (hash de contraseñas, envío de emails, reloj, generador de IDs…)
    sigue el mismo patrón: interfaz en `domain`, implementación en `infrastructure`, inyección por constructor.
+   Ya existen `IdGenerator` y `Clock` en `shared/domain/services/`: los casos de uso no llaman a `randomUUID()` ni a `new Date()`.
 
 Plantilla de caso de uso:
 
@@ -85,21 +103,40 @@ Plantilla de caso de uso:
 // <Por qué existe / qué pasaría sin él>.
 
 import type { UserRepository } from '../../domain/repositories/user.repository.ts';
-import { User } from '../../domain/entities/user.entity.ts';
+import { User, type createUserData } from '../../domain/entities/user.entity.ts';
+import type { IdGenerator } from '../../../shared/domain/services/id-generator.service.ts';
 import { ConflictError } from '../../../shared/domain/errors/domain.errors.ts';
+
+// El id no lo aporta quien llama: lo genera el caso de uso.
+export type RegisterUserData = Omit<createUserData, 'id'>;
 
 export class RegisterUserUseCase {
   private readonly repository: UserRepository;
+  private readonly idGenerator: IdGenerator;
 
-  constructor(repository: UserRepository) {
+  constructor(repository: UserRepository, idGenerator: IdGenerator) {
     this.repository = repository;
+    this.idGenerator = idGenerator;
   }
 
-  async execute(name: string, email: string): Promise<User> {
+  async execute(input: RegisterUserData): Promise<User> {
     // ...
   }
 }
 ```
+
+## Presentación HTTP
+
+Flujo de una petición: `ruta → requireJson → json() → validateBody(schema) → controlador → caso de uso`
+(los middlewares del cuerpo solo se usan en rutas que lo reciben).
+
+- **Controlador:** una clase por caso de uso, que recibe por constructor (`import type`). Expone un único método `handle(...)`
+  y no conoce `request` ni `response`.
+- **Rutas:** función `create<Modulo>Router(...)` que recibe los controladores y devuelve un `Router`. Aquí se eligen los códigos
+  de éxito (`201` al crear, `200` al leer) y se responde `405` con la cabecera `Allow` a los métodos no soportados en `/`.
+- **Esquema:** `<accion><Entidad>Schema` de zod y su tipo `<Accion><Entidad>Input` con `z.infer`. Solo valida la forma del JSON;
+  las reglas de negocio siguen en la entidad.
+- **Errores:** no uses `try/catch` en rutas ni controladores; `errorHandler` los traduce y responde `{ error: mensaje }`.
 
 ## Convenciones de código
 
@@ -109,10 +146,15 @@ export class RegisterUserUseCase {
 |----------|---------|-----------------|
 | Entidad | `user.entity.ts` | `User` |
 | Contrato de repositorio | `user.repository.ts` | `interface UserRepository` |
-| Implementación de repositorio | `in-memory.user-repository.ts` | `InMemoryUserRepository` |
+| Implementación de repositorio | `in-memory.user-repository.ts`, `sqlite.user-repository.ts` | `InMemoryUserRepository`, `SqliteUserRepository` |
+| Contrato de servicio | `id-generator.service.ts` | `interface IdGenerator` |
+| Implementación de servicio | `crypto.id-generator.ts` | `CryptoIdGenerator` |
 | Caso de uso | `register-user.use-case.ts` | `RegisterUserUseCase` (método público único `execute`) |
+| Controlador | `register-user.controller.ts` | `RegisterUserController` (método público único `handle`) |
+| Rutas | `user.routes.ts` | `createUsersRouter` (función) |
+| Esquema de entrada | `register-user.schema.ts` | `registerUserSchema`, `RegisterUserInput` |
 | Composición de módulo | `users.composition.ts` | `createUsersModule` (función) |
-| Errores de dominio | `domain.errors.ts` | `ValidationError`, `ConflictError` |
+| Errores de dominio | `domain.errors.ts` | `ValidationError`, `ConflictError`, `NotFoundError` |
 | Test | `<mismo-nombre>.test.ts` | — |
 
 Archivos en `kebab-case` con sufijo por tipo separado por punto; clases en `PascalCase`.
@@ -132,11 +174,20 @@ Archivos en `kebab-case` con sufijo por tipo separado por punto; clases en `Pasc
 - Propiedades `readonly` y `Object.freeze(this)` en el constructor.
 - Las reglas inválidas lanzan `ValidationError` con mensaje en español.
 
+- El `id` es un UUID que llega desde fuera: la entidad lo valida, no lo genera. Lo mismo aplica a las fechas.
+
+### Repositorios SQLite
+
+- Reciben por constructor la conexión ya abierta (`Database.Database`); no la abren ni la cierran. La crea `app.composition.ts`.
+- Crean su tabla con `CREATE TABLE IF NOT EXISTS` en el constructor y usan siempre parámetros (`?`), nunca SQL concatenado.
+- Reconstruyen las entidades con `create(...)` y traducen las violaciones de unicidad a `ConflictError`.
+
 ### Errores
 
 - Usa los errores de `src/shared/domain/errors/domain.errors.ts`; no lances `Error` genérico desde dominio/aplicación.
 - Si necesitas un nuevo tipo de error de negocio, añádelo a ese archivo (`export class XError extends Error {}`).
-- La traducción a códigos HTTP se hace en `presentation`, nunca en dominio.
+- La traducción a códigos HTTP se hace en `src/server/presentation/http/error-handler.ts`, nunca en dominio:
+  `ValidationError` → 400, `NotFoundError` → 404, `ConflictError` → 409. Si añades un error de negocio, añade también ahí su código.
 
 ### Comentarios
 
@@ -153,6 +204,9 @@ Archivos en `kebab-case` con sufijo por tipo separado por punto; clases en `Pasc
 - Los errores se verifican con la instancia y mensaje exactos: `toThrow(new ValidationError('...'))`.
 - **Casos de uso:** se prueban inyectando un repositorio en memoria o un doble de prueba que implemente la interfaz del dominio,
   nunca una base de datos real.
+- **Repositorios SQLite:** se prueban con `new Database(':memory:')`, nunca con el archivo de `data/`.
+- **Composición de módulo** (`tests/<modulo>/<modulo>.composition.test.ts`): levanta el módulo con una base en memoria y un puerto libre,
+  y lo prueba por HTTP con `fetch`. Cierra servidor y base con `onTestFinished`.
 - Cada test crea sus propias instancias (sin estado compartido entre tests).
 
 ## Checklist antes de terminar
@@ -161,6 +215,7 @@ Archivos en `kebab-case` con sufijo por tipo separado por punto; clases en `Pasc
 - [ ] Si se creó una carpeta nueva, tiene su `README.md`.
 - [ ] Ninguna capa interna importa de una externa.
 - [ ] Casos de uso y repositorios aplican inversión de dependencias (interfaz en dominio, implementación en infraestructura, inyección por constructor).
+- [ ] Las piezas nuevas están conectadas en `<modulo>.composition.ts`.
 - [ ] Imports con extensión `.ts` e `import type` donde corresponde.
 - [ ] Comentario de cabecera en español.
 - [ ] Hay tests en `tests/` espejo de `src/`, y `npx tsc` + `npm test` pasan.

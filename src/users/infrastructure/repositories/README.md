@@ -1,5 +1,5 @@
-# Repositorios de Infrastructure
+# Repositorios (implementaciones)
 
-Aquí es donde se implementan los contratos del repositorio definidos en el dominio.
+Implementaciones del contrato UserRepository, una en memoria y otra con SQLite.
 
-Existe para resolver, por ejemplo, el almacenamiento. Actualmente lo vamos a hacer con memoria, pero después puede ser que lo tengamos en local storage y después lo vamos a tener en una base de datos. Pero esos cambios no deberían de impactar las reglas de uso ni las implementaciones restantes.
+La de SQLite conserva los usuarios entre reinicios; la de memoria permite ejecutar los tests sin base de datos. Tener ambas permite cambiar de tecnología sin tocar los casos de uso.

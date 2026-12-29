@@ -1,5 +1,5 @@
-# Domain Errors
+# Errores del dominio
 
-Aquí se definen los errores del negocio, como los datos inválidos o registros duplicados, y esto existe básicamente para que no dependamos de ningún servicio de terceros para el manejo de nuestros errores.
+Aquí se definen los errores del negocio: datos inválidos (ValidationError), conflictos como registros duplicados (ConflictError) y elementos que no existen (NotFoundError).
 
-Los errores, nosotros los vamos a transformar en la parte de presentación.
+Existen para distinguir los fallos por su significado sin depender de HTTP ni de terceros. La traducción a códigos HTTP se hace en `server/presentation/http`.
